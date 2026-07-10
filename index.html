@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>진짜? 가짜! 뉴스 판별 게임</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --success-color: #2ecc71;
+            --danger-color: #e74c3c;
+            --background-color: #f5f7fa;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 450px;
+            padding: 20px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .card {
+            background-color: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 25px;
+            text-align: center;
+            transition: all 0.3s ease;
+            border: 3px solid transparent;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        /* 틀렸을 때 카드 흔들림 애니메이션 */
+        .card.shake {
+            animation: shake-ani 0.5s ease-in-out;
+        }
+
+        @keyframes shake-ani {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+
+        .card.correct {
+            background-color: #e8f8f0;
+            border-color: var(--success-color);
+        }
+
+        .card.incorrect {
+            background-color: #fdedec;
+            border-color: var(--danger-color);
+        }
+
+        /* 타이머 바 스타일 */
+        .timer-container {
+            width: 100%;
+            height: 6px;
+            background-color: #eaeaea;
+            border-radius: 3px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .timer-bar {
+            width: 100%;
+            height: 100%;
+            background-color: var(--primary-color);
+            transition: width 0.05s linear;
+        }
+
+        .image-container {
+            width: 100%;
+            height: 250px;
+            overflow: hidden;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            background-color: #eaeaea;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .image-container img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .headline {
+            font-size: 1.3rem;
+            font-weight: 700;
+            line-height: 1.5;
+            margin-bottom: 20px;
+            word-break: keep-all;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        button {
+            flex: 1;
+            border: none;
+            padding: 15px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .btn-real {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .btn-fake {
+            background-color: #e67e22;
+            color: white;
+        }
+
+        .explanation-box {
+            display: none;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 12px;
+            background-color: rgba(0,0,0,0.05);
+            text-align: left;
+        }
+
+        .explanation-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .btn-next {
+            display: none;
+            width: 100%;
+            background-color: var(--text-color);
+            color: white;
+            margin-top: 15px;
+        }
+
+        .result-screen {
+            display: none;
+            text-align: center;
+            background: white;
+            padding: 40px 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .score {
+            font-size: 3rem;
+            font-weight: 800;
+            color: var(--primary-color);
+            margin: 20px 0;
+        }
+
+        .btn-restart {
+            background-color: var(--primary-color);
+            color: white;
+            width: 100%;
+        }
+
+        /* 이펙트 레이어 정의 */
+        #effect-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 999;
+            overflow: hidden;
+            border-radius: 20px;
+        }
+
+        /* 폭발 이펙트 */
+        .explosion {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            font-size: 2rem;
+            transform: translate(-50%, -50%);
+            animation: explode-ani 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes explode-ani {
+            0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(4); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(6); opacity: 0; }
+        }
+
+        /* 폭죽(축하) 이펙트 */
+        .confetti {
+            position: absolute;
+            border-radius: 2px;
+            animation: confetti-ani 1s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        @keyframes confetti-ani {
+            0% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(0.5) rotate(720deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div id="game-screen">
+            <div class="card" id="card">
+                <div id="effect-container"></div>
+                
+                <div class="timer-container">
+                    <div class="timer-bar" id="timer-bar"></div>
+                </div>
+
+                <div id="media-area"></div>
+                <div class="headline" id="headline"></div>
+                
+                <div class="btn-group" id="choice-buttons">
+                    <button class="btn-real" onclick="submitAnswer(false)">진짜</button>
+                    <button class="btn-fake" onclick="submitAnswer(true)">가짜</button>
+                </div>
+
+                <div class="explanation-box" id="explanation-box">
+                    <div class="explanation-title" id="result-text"></div>
+                    <div id="reason-text"></div>
+                </div>
+            </div>
+            <button class="btn-next" id="next-btn" onclick="nextQuestion()">다음 넘어가기 👉</button>
+        </div>
+
+        <div class="result-screen" id="result-screen">
+            <h2>게임 종료!</h2>
+            <p>당신의 뉴스 판별 점수는?</p>
+            <div class="score" id="final-score">0 / 0</div>
+            <p id="score-comment"></p>
+            <button class="btn-restart" onclick="restartGame()">다시 도전하기 🔄</button>
+        </div>
+    </div>
+
+    <script>
+        const gameData = [
+            {
+                "headline": "'김준호♥' 김지민, 결혼 1년 만에… \"못 버티겠다\"",
+                "isFake": false,
+                "reason": "이혼을 하겠다는 것은 아니고, 다이어트 하는 거를 못버티겠다고 한 김지민의 SNS 게시물에서 따온 것...",
+                "image": "marrage.png"
+            },
+            {
+                "headline": "최고령 193세 거북이 조나단, 사망하다",
+                "isFake": true,
+                "reason": "만우절에 후원금을 노리고 생성된 가짜 SNS 계정이 조나단이 죽었다는 가짜뉴스를 퍼뜨린 것...",
+                "image": "jonathan.jpg"
+            },
+            {
+                "headline": "늑구 오월드 네거리 인근 배회 중",
+                "isFake": true,
+                "reason": "재미로 늑구 사진을 합성해서 배포한 것...",
+                "image": "neukgu.jpg"
+            },
+            {
+                "headline": "호날두의 도박 앱 출시... 큰 인기 끌어",
+                "isFake": true,
+                "reason": "누군가가 호날두를 합성해서 제작한 것...",
+                "image": "ronaldo.png"
+            }
+        ];
+
+        let currentIndex = 0;
+        let score = 0;
+        let timerInterval;
+        let timeLeft = 5000; // 5초 (밀리초 단위)
+        const totalTime = 5000;
+
+        const card = document.getElementById('card');
+        const timerBar = document.getElementById('timer-bar');
+        const mediaArea = document.getElementById('media-area');
+        const headlineElement = document.getElementById('headline');
+        const choiceButtons = document.getElementById('choice-buttons');
+        const explanationBox = document.getElementById('explanation-box');
+        const resultText = document.getElementById('result-text');
+        const reasonText = document.getElementById('reason-text');
+        const nextBtn = document.getElementById('next-btn');
+        const effectContainer = document.getElementById('effect-container');
+        
+        const gameScreen = document.getElementById('game-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const finalScore = document.getElementById('final-score');
+        const scoreComment = document.getElementById('score-comment');
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = totalTime;
+            timerBar.style.width = '100%';
+            timerBar.style.backgroundColor = 'var(--primary-color)';
+
+            const intervalTime = 50; 
+            timerInterval = setInterval(() => {
+                timeLeft -= intervalTime;
+                const percentage = (timeLeft / totalTime) * 100;
+                timerBar.style.width = percentage + '%';
+
+                if (timeLeft <= 2000) {
+                    timerBar.style.backgroundColor = 'var(--danger-color)'; // 2초 이하일 때 빨간색 경고
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    submitAnswer(null); // 시간 초과 시 오답 처리
+                }
+            }, intervalTime);
+        }
+
+        function loadCard() {
+            const currentData = gameData[currentIndex];
+            
+            card.className = 'card';
+            explanationBox.style.display = 'none';
+            nextBtn.style.display = 'none';
+            choiceButtons.style.pointerEvents = 'auto';
+            effectContainer.innerHTML = '';
+            
+            if (currentData.image) {
+                mediaArea.innerHTML = `<div class="image-container"><img src="${currentData.image}" alt="뉴스 이미지" onerror="this.parentElement.style.display='none'"></div>`;
+            } else {
+                mediaArea.innerHTML = '';
+            }
+
+            headlineElement.innerText = currentData.headline;
+            startTimer();
+        }
+
+        function submitAnswer(userChoice) {
+            clearInterval(timerInterval); // 답변 제출 시 타이머 정지
+            choiceButtons.style.pointerEvents = 'none'; 
+
+            const currentData = gameData[currentIndex];
+            let isCorrect = false;
+
+            if (userChoice !== null) {
+                isCorrect = (userChoice === currentData.isFake);
+            }
+
+            if (isCorrect) {
+                score++;
+                card.classList.add('correct');
+                resultText.innerText = '⭕ 정답입니다!';
+                resultText.style.color = 'var(--success-color)';
+                triggerSuccessEffect(); // 폭죽 이펙트
+            } else {
+                card.classList.add('incorrect');
+                if (userChoice === null) {
+                    resultText.innerText = '⏱️ 시간 초과! 오답입니다.';
+                } else {
+                    resultText.innerText = '❌ 오답입니다!';
+                }
+                resultText.style.color = 'var(--danger-color)';
+                triggerExplosionEffect(); // 폭탄 이펙트
+            }
+
+            reasonText.innerText = currentData.reason;
+            explanationBox.style.display = 'block';
+            nextBtn.style.display = 'block';
+        }
+
+        // 맞췄을 때: 폭죽(색종이) 효과
+        function triggerSuccessEffect() {
+            effectContainer.innerHTML = '';
+            const colors = ['#f1c40f', '#e91e63', '#2ecc71', '#3498db', '#9b59b6', '#ff5722'];
+            
+            for (let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('confetti');
+                particle.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                
+                // 카드 중앙에서 사방으로 튀어나가게 설정
+                particle.style.left = '50%';
+                particle.style.top = '50%';
+                
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * 180 + 70;
+                const x = Math.cos(angle) * velocity;
+                const y = Math.sin(angle) * velocity - 30; // 약간 위쪽으로 가중치
+                
+                particle.style.setProperty('--x', `${x}px`);
+                particle.style.setProperty('--y', `${y}px`);
+                
+                particle.style.width = `${Math.random() * 8 + 6}px`;
+                particle.style.height = `${Math.random() * 8 + 6}px`;
+                
+                effectContainer.appendChild(particle);
+            }
+        }
+
+        // 틀렸을 때: 폭탄 터지는 효과 및 카드 흔들기
+        function triggerExplosionEffect() {
+            card.classList.add('shake');
+            
+            const explosion = document.createElement('div');
+            explosion.classList.add('explosion');
+            explosion.innerText = '💥';
+            effectContainer.appendChild(explosion);
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < gameData.length) {
+                loadCard();
+            } else {
+                showResult();
+            }
+        }
+
+        function showResult() {
+            gameScreen.style.display = 'none';
+            resultScreen.style.display = 'block';
+            finalScore.innerText = `${score} / ${gameData.length}`;
+            
+            if (score === gameData.length) {
+                scoreComment.innerText = "👑 완벽합니다! 인터넷 뉴스 마스터이시군요!";
+            } else if (score >= Math.ceil(gameData.length / 2)) {
+                scoreComment.innerText = "👍 팩트 체크 능력을 조금 더 길러봅시다!";
+            } else {
+                scoreComment.innerText = "🧐 혹시 귀가 얇으신가요? 뉴스 필터링이 필요해요!";
+            }
+        }
+
+        function restartGame() {
+            currentIndex = 0;
+            score = 0;
+            resultScreen.style.display = 'none';
+            gameScreen.style.display = 'block';
+            loadCard();
+        }
+
+        // 최초 실행
+        loadCard();
+    </script>
+</body>
+</html>
